@@ -51,10 +51,10 @@ public partial class App : Application
         int caffeine = Array.IndexOf(e.Args, "--caffeine");
         if (caffeine >= 0)
         {
-            // --caffeine timed|shutdown : durée personnalisée de Caféine (menu de la tasse), puis on quitte.
+            // --caffeine timed|shutdown|sleep : durée personnalisée de Caféine (menu de la tasse), puis on quitte.
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            bool shutdown = caffeine + 1 < e.Args.Length && e.Args[caffeine + 1] == "shutdown";
-            new CaffeineDurationDialog(shutdown).ShowDialog();
+            string what = caffeine + 1 < e.Args.Length ? e.Args[caffeine + 1] : "timed";
+            new CaffeineDurationDialog(what switch { "shutdown" => 2, "sleep" => 3, _ => 1 }).ShowDialog();
             Shutdown();
             return;
         }

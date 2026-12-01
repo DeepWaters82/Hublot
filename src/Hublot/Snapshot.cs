@@ -159,6 +159,8 @@ internal static class Snapshot
                 (new(Modules.Caffeine.CaffeineMode.Timed, TimeSpan.FromMinutes(83), 0.55f, true), Modules.Caffeine.CaffeineCardKind.Status),
                 (new(Modules.Caffeine.CaffeineMode.Shutdown, TimeSpan.FromMinutes(4.5), 0.08f, true), Modules.Caffeine.CaffeineCardKind.Warning),
                 (new(Modules.Caffeine.CaffeineMode.Off, null, 1, true), Modules.Caffeine.CaffeineCardKind.Status),
+                (new(Modules.Caffeine.CaffeineMode.Sleep, TimeSpan.FromMinutes(47), 0.62f, true), Modules.Caffeine.CaffeineCardKind.Status),
+                (new(Modules.Caffeine.CaffeineMode.Sleep, TimeSpan.FromSeconds(4), 0.8f, true), Modules.Caffeine.CaffeineCardKind.GoingToSleep),
             ];
             int m = PopupRenderer.ShadowMargin(scale);
             int w = (int)MathF.Round(360 * scale), h = (int)MathF.Round(96 * scale);
@@ -204,6 +206,40 @@ internal static class Snapshot
                 x += 16;
             }
             sheet.SavePng(Path.Combine(directory, "cafeine.png"));
+
+            // Fumée image par image (3.9.5) : 16 et 24 px, phase 0 à 1 par pas de 0,05, vraie taille agrandie ×3.
+            const int frames = 21, zoom = 3;
+            using var smoke = new Canvas(m + frames * (24 * zoom + 8), m + (16 + 24) * zoom + 8 + m);
+            smoke.Fill(0xFF808890);
+            int top = m;
+            foreach (int size in new[] { 16, 24 })
+            {
+                for (int f = 0; f < frames; f++)
+                {
+                    int left = m + f * (24 * zoom + 8);
+                    smoke.FillRoundRect(new RectF(left - 2, top - 2, size * zoom + 4, size * zoom + 4), 3, 0xFF202020);
+                    using var icon = new Canvas(size, size);
+                    icon.Clear();
+                    Modules.Caffeine.CaffeineIcon.Draw(icon, new RectF(0, 0, size, size), 1, 0xFF60CDFF, 0xFFFFFFFF, f / (float)(frames - 1));
+                    icon.Flush();
+                    smoke.Flush();
+                    unsafe
+                    {
+                        for (int py = 0; py < size * zoom; py++)
+                        for (int px = 0; px < size * zoom; px++)
+                        {
+                            uint p = icon.Bits[py / zoom * size + px / zoom], a = p >> 24;
+                            uint* dst = smoke.Bits + (top + py) * smoke.Width + left + px;
+                            uint bg = *dst, result = 0xFF000000;
+                            for (int shift = 0; shift <= 16; shift += 8)
+                                result |= Math.Min(255u, ((p >> shift) & 0xFF) + ((bg >> shift) & 0xFF) * (255 - a) / 255) << shift;
+                            *dst = result;
+                        }
+                    }
+                }
+                top += size * zoom + 8;
+            }
+            smoke.SavePng(Path.Combine(directory, "cafeine-fumee.png"));
         }
 
         // Transferts de fichiers : en cours (bouton pause survolé), en pause, conflit de noms, terminé, deux opérations.

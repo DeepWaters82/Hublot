@@ -813,6 +813,12 @@
                                 <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding CaffeineHotkeyTimedEnabled}" />
                             </StackPanel>
                         </local:SettingsCard>
+                        <local:SettingsCard Icon="&#xE708;" Header="{local:Tr Caf.Menu.Sleep}" Description="{local:Tr Caf.HkSleepDescription}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBox Tag="Caffeine.Sleep" Width="190" IsReadOnly="True" Text="{Binding CaffeineHotkeySleepText, Mode=OneWay}" TextAlignment="Center" VerticalAlignment="Center" Margin="0,0,16,0" Cursor="Hand" PreviewKeyDown="OnHotkeyKeyDown" IsEnabled="{Binding CaffeineHotkeySleepEnabled}" />
+                                <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding CaffeineHotkeySleepEnabled}" />
+                            </StackPanel>
+                        </local:SettingsCard>
                         <local:SettingsCard Icon="&#xE765;" Header="{local:Tr Caf.Menu.Shutdown}" Description="{local:Tr Caf.HkShutdownDescription}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBox Tag="Caffeine.Shutdown" Width="190" IsReadOnly="True" Text="{Binding CaffeineHotkeyShutdownText, Mode=OneWay}" TextAlignment="Center" VerticalAlignment="Center" Margin="0,0,16,0" Cursor="Hand" PreviewKeyDown="OnHotkeyKeyDown" IsEnabled="{Binding CaffeineHotkeyShutdownEnabled}" />

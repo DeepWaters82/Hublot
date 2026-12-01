@@ -5,10 +5,10 @@ using Hublot.Shell;
 
 namespace Hublot.Modules.Caffeine;
 
-internal enum CaffeineMode { Off, Indefinite, Timed, Shutdown }
+internal enum CaffeineMode { Off, Indefinite, Timed, Shutdown, Sleep }
 
 /// <summary>Carte d’état (survol de la tasse), d’avertissement (fin proche) ou d’extinction lancée.</summary>
-internal enum CaffeineCardKind { Status, Warning, ShuttingDown }
+internal enum CaffeineCardKind { Status, Warning, ShuttingDown, GoingToSleep }
 
 /// <param name="Fraction">Temps restant / durée totale (1 = début, 0 = fin) ; 1 sans limite.</param>
 internal readonly record struct CaffeineSnapshot(CaffeineMode Mode, TimeSpan? Remaining, float Fraction, bool KeepDisplay)
@@ -36,7 +36,7 @@ internal readonly record struct CaffeineSnapshot(CaffeineMode Mode, TimeSpan? Re
 /// </summary>
 internal sealed class CaffeineCard(Func<CaffeineSnapshot> state, CaffeineCardKind kind, Action? onClick = null) : CardContent
 {
-    private const double SweepMs = 700, SteamMs = 1600;
+    private const double SweepMs = 700, SteamMs = 2600; // fumée : 1,6 s avant 3.9.5
     private long _start;
     private bool _started;
 
@@ -46,6 +46,7 @@ internal sealed class CaffeineCard(Func<CaffeineSnapshot> state, CaffeineCardKin
     {
         CaffeineCardKind.Warning => "Caféine (avertissement)",
         CaffeineCardKind.ShuttingDown => "Caféine (extinction)",
+        CaffeineCardKind.GoingToSleep => "Caféine (mise en veille)",
         _ => "Caféine",
     };
     public override string? SettingsPage => "Caffeine";
@@ -69,7 +70,8 @@ internal sealed class CaffeineCard(Func<CaffeineSnapshot> state, CaffeineCardKin
         var (c, t, card) = (ctx.Canvas, ctx.Theme, ctx.Card);
         var s = state();
         bool shutdown = s.Mode == CaffeineMode.Shutdown || kind == CaffeineCardKind.ShuttingDown;
-        uint accent = shutdown ? CaffeineIcon.ShutdownColor(!t.Dark) : t.Accent;
+        bool sleep = s.Mode == CaffeineMode.Sleep || kind == CaffeineCardKind.GoingToSleep;
+        uint accent = shutdown ? CaffeineIcon.ShutdownColor(!t.Dark) : sleep ? CaffeineIcon.SleepColor(!t.Dark) : t.Accent;
         double elapsed = _started && ctx.Clock.Animate ? ctx.Clock.Elapsed(_start, ctx.Now) : double.MaxValue;
 
         // Anneau : piste, puis arc du temps restant (depuis midi, dans le sens des aiguilles).
@@ -107,6 +109,9 @@ internal sealed class CaffeineCard(Func<CaffeineSnapshot> state, CaffeineCardKin
         return kind switch
         {
             CaffeineCardKind.ShuttingDown => (L.T("Caf.ShuttingDown"), L.T("Caf.InOneMinute"), L.T("Caf.ClickCancel")),
+            CaffeineCardKind.GoingToSleep => (L.T("Caf.GoingToSleep"),
+                L.F("Caf.InSeconds", (int)Math.Ceiling((s.Remaining ?? TimeSpan.Zero).TotalSeconds)), L.T("Caf.ClickCancel")),
+            CaffeineCardKind.Warning when s.Mode == CaffeineMode.Sleep => (L.T("Caf.WarnSleep"), remaining, L.T("Caf.ClickCancelSleep")),
             CaffeineCardKind.Warning when s.Mode == CaffeineMode.Shutdown => (L.T("Caf.WarnShutdown"), remaining, L.T("Caf.ClickCancelShutdown")),
             CaffeineCardKind.Warning => (L.T("Caf.WarnEnd"), remaining, L.T("Caf.ClickExtend")),
             _ => s.Mode switch
@@ -114,6 +119,7 @@ internal sealed class CaffeineCard(Func<CaffeineSnapshot> state, CaffeineCardKin
                 CaffeineMode.Indefinite => (L.T("Caf.Active"), L.T("Caf.NoLimit"), L.T(s.KeepDisplay ? "Caf.KeepsDisplay" : "Caf.KeepsSystem")),
                 CaffeineMode.Timed => (L.T("Caf.Active"), remaining, L.T("Caf.BeforeSleep")),
                 CaffeineMode.Shutdown => (L.T("Caf.ShutdownPlanned"), remaining, L.T("Caf.BeforeShutdown")),
+                CaffeineMode.Sleep => (L.T("Caf.SleepPlanned"), remaining, L.T("Caf.BeforeSleepPlanned")),
                 _ => (L.T("Caf.Name"), L.T("Caf.Off"), L.T("Caf.OffHint")),
             },
         };

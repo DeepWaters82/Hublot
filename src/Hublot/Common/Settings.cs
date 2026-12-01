@@ -144,6 +144,8 @@ public sealed class Settings
     public int CaffeineHotkeyShutdown { get; set; } = (ModControl | ModAlt | ModShift) << 16 | 0x45; // E
     public bool CaffeineHotkeyOffEnabled { get; set; }
     public int CaffeineHotkeyOff { get; set; } = (ModControl | ModAlt | ModShift) << 16 | 0x58; // X
+    public bool CaffeineHotkeySleepEnabled { get; set; } // 3.9.5 : mettre en veille dans (durée des raccourcis)
+    public int CaffeineHotkeySleep { get; set; } = (ModControl | ModAlt | ModShift) << 16 | 0x56; // V
 
     // Module « Transferts de fichiers » (3.9.0) : progression des copies de l’Explorateur dans une carte déplaçable.
     public bool ModuleTransfers { get; set; } = true;
@@ -403,6 +405,8 @@ public sealed class Settings
         Add(nameof(CaffeineHotkeyTimed), CaffeineHotkeyTimed);
         Add(nameof(CaffeineHotkeyShutdownEnabled), CaffeineHotkeyShutdownEnabled);
         Add(nameof(CaffeineHotkeyShutdown), CaffeineHotkeyShutdown);
+        Add(nameof(CaffeineHotkeySleepEnabled), CaffeineHotkeySleepEnabled);
+        Add(nameof(CaffeineHotkeySleep), CaffeineHotkeySleep);
         Add(nameof(CaffeineHotkeyOffEnabled), CaffeineHotkeyOffEnabled);
         Add(nameof(CaffeineHotkeyOff), CaffeineHotkeyOff);
         Add(nameof(ModuleTransfers), ModuleTransfers);
@@ -515,6 +519,8 @@ public sealed class Settings
             case nameof(CaffeineHotkeyTimed): CaffeineHotkeyTimed = ParseInt(value, CaffeineHotkeyTimed, 0, 0xFFFFF); break;
             case nameof(CaffeineHotkeyShutdownEnabled): CaffeineHotkeyShutdownEnabled = ParseBool(value, CaffeineHotkeyShutdownEnabled); break;
             case nameof(CaffeineHotkeyShutdown): CaffeineHotkeyShutdown = ParseInt(value, CaffeineHotkeyShutdown, 0, 0xFFFFF); break;
+            case nameof(CaffeineHotkeySleepEnabled): CaffeineHotkeySleepEnabled = ParseBool(value, CaffeineHotkeySleepEnabled); break;
+            case nameof(CaffeineHotkeySleep): CaffeineHotkeySleep = ParseInt(value, CaffeineHotkeySleep, 0, 0xFFFFF); break;
             case nameof(CaffeineHotkeyOffEnabled): CaffeineHotkeyOffEnabled = ParseBool(value, CaffeineHotkeyOffEnabled); break;
             case nameof(CaffeineHotkeyOff): CaffeineHotkeyOff = ParseInt(value, CaffeineHotkeyOff, 0, 0xFFFFF); break;
             case nameof(ModuleTransfers): ModuleTransfers = ParseBool(value, ModuleTransfers); break;

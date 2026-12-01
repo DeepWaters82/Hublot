@@ -108,14 +108,16 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     public bool CaffeineHotkeyTimedEnabled { get => _s.CaffeineHotkeyTimedEnabled; set => Set(() => _s.CaffeineHotkeyTimedEnabled = value, preview: false); }
     public bool CaffeineHotkeyShutdownEnabled { get => _s.CaffeineHotkeyShutdownEnabled; set => Set(() => _s.CaffeineHotkeyShutdownEnabled = value, preview: false); }
     public bool CaffeineHotkeyOffEnabled { get => _s.CaffeineHotkeyOffEnabled; set => Set(() => _s.CaffeineHotkeyOffEnabled = value, preview: false); }
+    public bool CaffeineHotkeySleepEnabled { get => _s.CaffeineHotkeySleepEnabled; set => Set(() => _s.CaffeineHotkeySleepEnabled = value, preview: false); }
 
     private static string Describe(int packed) => Hotkeys.Describe(packed >> 16, packed & 0xFFFF);
     public string CaffeineHotkeyIndefiniteText => Describe(_s.CaffeineHotkeyIndefinite);
     public string CaffeineHotkeyTimedText => Describe(_s.CaffeineHotkeyTimed);
     public string CaffeineHotkeyShutdownText => Describe(_s.CaffeineHotkeyShutdown);
     public string CaffeineHotkeyOffText => Describe(_s.CaffeineHotkeyOff);
+    public string CaffeineHotkeySleepText => Describe(_s.CaffeineHotkeySleep);
 
-    /// <summary>Raccourci de Caféine saisi (<paramref name="which"/> = Indefinite, Timed, Shutdown, Off).</summary>
+    /// <summary>Raccourci de Caféine saisi (<paramref name="which"/> = Indefinite, Timed, Shutdown, Off, Sleep).</summary>
     public void SetCaffeineHotkey(string which, int modifiers, int key)
     {
         int packed = modifiers << 16 | key;
@@ -127,6 +129,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
                 case "Timed": _s.CaffeineHotkeyTimed = packed; break;
                 case "Shutdown": _s.CaffeineHotkeyShutdown = packed; break;
                 case "Off": _s.CaffeineHotkeyOff = packed; break;
+                case "Sleep": _s.CaffeineHotkeySleep = packed; break;
             }
         }, preview: false);
         OnPropertyChanged($"CaffeineHotkey{which}Text");

@@ -20,7 +20,7 @@ on or off.
 | **USB devices** | Name and state of USB devices; free and used space for drives. |
 | **Displays** | Real name, connection (HDMI, DisplayPort, VGA, USB-C…) and resolution of a display when it is plugged in or unplugged. |
 | **Power** | PC name and battery level when a laptop is plugged in or unplugged, charge-level and low-battery alerts. |
-| **Caffeine** | Keeps the PC awake — indefinitely, for a chosen time (the tray cup empties as time runs out), or until a scheduled shutdown. Hover for the time left, a warning popup before the end, optional keyboard shortcuts. |
+| **Caffeine** | Keeps the PC awake — indefinitely, for a chosen time (the tray cup empties as time runs out), or until a scheduled sleep or shutdown. Hover for the time left, a warning popup before the end, optional keyboard shortcuts. |
 | **File transfers** | File Explorer copies in a movable card: source, destination, progress, speed with its graph, current file, time and items left; pause, cancel and name conflicts right from the card. |
 
 <p>

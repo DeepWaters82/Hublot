@@ -25,6 +25,8 @@ internal sealed class CaffeineModule : Module
     private Timer? _timer;
     private CaffeineMode _mode;
     private DateTime _start, _end;
+    /// <summary>Instant de la mise en veille (compte à rebours de la carte), default sinon.</summary>
+    private DateTime _sleepAt;
     private bool _warned;
     private long _hoverUntil;
     private float _shownLevel = -2;
@@ -60,6 +62,7 @@ internal sealed class CaffeineModule : Module
     {
         if (_mode != CaffeineMode.Off) Log.Write("Caféine : désactivé (module arrêté)");
         _mode = CaffeineMode.Off;
+        _sleepAt = default;
         Kernel32.SetThreadExecutionState(Kernel32.ES_CONTINUOUS);
         _tray?.Remove();
         _tray?.DestroyHandle(); // sinon la fenêtre Hublot.Caffeine survit et une réactivation en crée une seconde
@@ -84,10 +87,13 @@ internal sealed class CaffeineModule : Module
 
     // ── État ───────────────────────────────────────────────────────────────────────────────
 
+    /// <summary>Modes à échéance : maintenir actif pendant, mettre en veille dans, éteindre dans.</summary>
+    private static bool HasEnd(CaffeineMode mode) => mode is CaffeineMode.Timed or CaffeineMode.Shutdown or CaffeineMode.Sleep;
+
     private CaffeineSnapshot Snapshot()
     {
         bool display = _host?.Settings.CaffeineKeepDisplay ?? true;
-        if (_mode is not (CaffeineMode.Timed or CaffeineMode.Shutdown)) return new CaffeineSnapshot(_mode, null, 1, display);
+        if (!HasEnd(_mode)) return new CaffeineSnapshot(_mode, null, 1, display);
         var remaining = _end - DateTime.Now;
         if (remaining < TimeSpan.Zero) remaining = TimeSpan.Zero;
         double total = (_end - _start).TotalSeconds;
@@ -98,10 +104,16 @@ internal sealed class CaffeineModule : Module
     private void SetMode(CaffeineMode mode, int minutes, string origin)
     {
         if (_host is null) return;
-        if (mode is CaffeineMode.Timed or CaffeineMode.Shutdown && minutes <= 0) return;
+        if (HasEnd(mode) && minutes <= 0) return;
+        if (_sleepAt != default)
+        {
+            // Tout changement de mode pendant le compte à rebours annule la mise en veille.
+            _sleepAt = default;
+            Log.Write("Caféine : mise en veille annulée");
+        }
         _mode = mode;
         _start = DateTime.Now;
-        _end = mode is CaffeineMode.Timed or CaffeineMode.Shutdown ? _start.AddMinutes(minutes) : default;
+        _end = HasEnd(mode) ? _start.AddMinutes(minutes) : default;
         _warned = false;
         ApplyExecutionState();
         Log.Write(mode switch
@@ -109,6 +121,7 @@ internal sealed class CaffeineModule : Module
             CaffeineMode.Indefinite => $"Caféine : actif sans limite ({origin})",
             CaffeineMode.Timed => $"Caféine : actif {minutes} min, jusqu’à {_end:HH:mm} ({origin})",
             CaffeineMode.Shutdown => $"Caféine : extinction programmée dans {minutes} min, à {_end:HH:mm} ({origin})",
+            CaffeineMode.Sleep => $"Caféine : mise en veille programmée dans {minutes} min, à {_end:HH:mm} ({origin})",
             _ => $"Caféine : désactivé ({origin})",
         });
         _shownLevel = Snapshot().Level;
@@ -155,6 +168,7 @@ internal sealed class CaffeineModule : Module
         Register(CaffeineTray.HotkeyTimed, s.CaffeineHotkeyTimedEnabled, s.CaffeineHotkeyTimed);
         Register(CaffeineTray.HotkeyShutdown, s.CaffeineHotkeyShutdownEnabled, s.CaffeineHotkeyShutdown);
         Register(CaffeineTray.HotkeyOff, s.CaffeineHotkeyOffEnabled, s.CaffeineHotkeyOff);
+        Register(CaffeineTray.HotkeySleep, s.CaffeineHotkeySleepEnabled, s.CaffeineHotkeySleep);
 
         void Register(int id, bool enabled, int packed)
         {
@@ -173,6 +187,7 @@ internal sealed class CaffeineModule : Module
                 break;
             case CaffeineTray.HotkeyTimed: SetMode(CaffeineMode.Timed, minutes, "raccourci"); break;
             case CaffeineTray.HotkeyShutdown: SetMode(CaffeineMode.Shutdown, minutes, "raccourci"); break;
+            case CaffeineTray.HotkeySleep: SetMode(CaffeineMode.Sleep, minutes, "raccourci"); break;
             case CaffeineTray.HotkeyOff: SetMode(CaffeineMode.Off, 0, "raccourci"); break;
         }
         // Le raccourci n’affiche rien d’autre : la carte confirme le nouveau mode.
@@ -185,7 +200,7 @@ internal sealed class CaffeineModule : Module
         try
         {
             Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "HublotCore.exe"),
-                mode == CaffeineMode.Shutdown ? "--caffeine shutdown" : "--caffeine timed")
+                mode switch { CaffeineMode.Shutdown => "--caffeine shutdown", CaffeineMode.Sleep => "--caffeine sleep", _ => "--caffeine timed" })
             {
                 UseShellExecute = true,
                 WorkingDirectory = AppContext.BaseDirectory,
@@ -226,14 +241,15 @@ internal sealed class CaffeineModule : Module
         if (_timer is null || _host is null) return;
         var now = DateTime.Now;
         var next = DateTime.MaxValue;
-        if (_mode is CaffeineMode.Timed or CaffeineMode.Shutdown)
+        if (HasEnd(_mode))
         {
             var third = TimeSpan.FromTicks((_end - _start).Ticks / 3);
             foreach (var at in new[] { _end, _start + third, _start + third + third, _warned ? DateTime.MaxValue : WarnAt })
                 if (at > now && at < next) next = at;
             if (next == DateTime.MaxValue) next = now; // fin déjà passée (sortie de veille) : tout de suite
         }
-        if (Hovering && next > now.AddSeconds(1)) next = now.AddSeconds(1);
+        if ((Hovering || _sleepAt != default) && next > now.AddSeconds(1)) next = now.AddSeconds(1);
+        if (_sleepAt != default && _sleepAt < next) next = _sleepAt;
         if (next == DateTime.MaxValue)
         {
             _timer.Change(Timeout.Infinite, Timeout.Infinite);
@@ -246,7 +262,18 @@ internal sealed class CaffeineModule : Module
     private void Tick()
     {
         if (_host is null) return;
-        if (_mode is CaffeineMode.Timed or CaffeineMode.Shutdown)
+        if (_sleepAt != default)
+        {
+            if (DateTime.Now >= _sleepAt)
+            {
+                _sleepAt = default;
+                GoToSleep();
+                Reschedule();
+                return;
+            }
+            Host.Invalidate(); // compte à rebours de la carte
+        }
+        if (HasEnd(_mode))
         {
             var now = DateTime.Now;
             if (now >= _end)
@@ -271,14 +298,21 @@ internal sealed class CaffeineModule : Module
         Reschedule();
     }
 
-    /// <summary>Fin proche : popup (clic : prolonger de 30 min, ou annuler l’extinction).</summary>
+    /// <summary>Fin proche : popup (clic : prolonger de 30 min, ou annuler l’extinction / la mise en veille).</summary>
     private void Warn()
     {
-        bool shutdown = _mode == CaffeineMode.Shutdown;
-        Log.Write(shutdown ? "Caféine : avertissement, extinction proche" : "Caféine : avertissement, fin proche (veille possible ensuite)");
-        Host.Notify(new CaffeineCard(Snapshot, CaffeineCardKind.Warning, shutdown
-            ? () => SetMode(CaffeineMode.Off, 0, "extinction annulée depuis l’avertissement")
-            : Extend));
+        Log.Write(_mode switch
+        {
+            CaffeineMode.Shutdown => "Caféine : avertissement, extinction proche",
+            CaffeineMode.Sleep => "Caféine : avertissement, mise en veille proche",
+            _ => "Caféine : avertissement, fin proche (veille possible ensuite)",
+        });
+        Host.Notify(new CaffeineCard(Snapshot, CaffeineCardKind.Warning, _mode switch
+        {
+            CaffeineMode.Shutdown => () => SetMode(CaffeineMode.Off, 0, "extinction annulée depuis l’avertissement"),
+            CaffeineMode.Sleep => () => SetMode(CaffeineMode.Off, 0, "mise en veille annulée depuis l’avertissement"),
+            _ => Extend,
+        }));
     }
 
     private void Extend()
@@ -300,6 +334,11 @@ internal sealed class CaffeineModule : Module
             SetMode(CaffeineMode.Off, 0, "durée écoulée, extinction");
             StartShutdown();
         }
+        else if (_mode == CaffeineMode.Sleep)
+        {
+            SetMode(CaffeineMode.Off, 0, "durée écoulée, mise en veille");
+            StartSleepCountdown();
+        }
         else
         {
             SetMode(CaffeineMode.Off, 0, "durée écoulée");
@@ -312,6 +351,42 @@ internal sealed class CaffeineModule : Module
         if (!Shutdown($"/s /t {ShutdownDelaySeconds} /d p:0:0 /c \"{L.T("Caf.ShutdownComment")}\"")) return;
         Host.Notify(new CaffeineCard(() => new CaffeineSnapshot(CaffeineMode.Shutdown, null, 0, true),
             CaffeineCardKind.ShuttingDown, () => Shutdown("/a")));
+    }
+
+    /// <summary>
+    /// Mise en veille : Windows ne prévient pas (contrairement à shutdown.exe), d’où une carte avec compte à rebours,
+    /// de la durée d’affichage des popups (5 à 30 s) pour qu’elle reste visible jusqu’au bout ; clic = annuler.
+    /// Tout changement de mode (clic sur la tasse…) annule aussi.
+    /// </summary>
+    private void StartSleepCountdown()
+    {
+        int seconds = Math.Clamp(Host.Settings.DurationSeconds, 5, 30);
+        var start = DateTime.Now;
+        _sleepAt = start.AddSeconds(seconds);
+        Log.Write($"Caféine : mise en veille dans {seconds} s");
+        Host.Notify(new CaffeineCard(SleepCountdown, CaffeineCardKind.GoingToSleep, CancelSleep));
+        Reschedule();
+
+        CaffeineSnapshot SleepCountdown()
+        {
+            var left = _sleepAt == default ? TimeSpan.Zero : _sleepAt - DateTime.Now;
+            if (left < TimeSpan.Zero) left = TimeSpan.Zero;
+            return new CaffeineSnapshot(CaffeineMode.Sleep, left, (float)(left.TotalSeconds / seconds), true);
+        }
+    }
+
+    private void CancelSleep()
+    {
+        if (_sleepAt == default) return;
+        _sleepAt = default;
+        Log.Write("Caféine : mise en veille annulée (carte)");
+        Reschedule();
+    }
+
+    private static void GoToSleep()
+    {
+        Log.Write("Caféine : mise en veille du PC");
+        if (!SleepPower.Sleep(out int error)) Log.Write($"Caféine : mise en veille refusée par Windows (erreur {error})");
     }
 
     private static bool Shutdown(string arguments)

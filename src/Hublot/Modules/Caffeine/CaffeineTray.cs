@@ -16,20 +16,21 @@ internal sealed unsafe class CaffeineTray : NativeWindow
     private const nuint HoverTimer = 1, SteamTimer = 2;
     /// <summary>
     /// Survol : la carte attend 800 ms (450 pour l’icône de Hublot) — on passe souvent sur la tasse pour cliquer.
-    /// Animation : remplissage (1,1 s, decelerate) puis deux bouffées de fumée (2,4 s, commencent à 70 % du remplissage),
+    /// Animation : remplissage (1,1 s, decelerate) puis deux bouffées de fumée (3,4 s depuis 3.9.5, commencent à 70 % du remplissage),
     /// une image toutes les 40 ms ; ensuite plus aucun minuteur.
     /// </summary>
     private const uint HoverDelayMs = 800, FrameMs = 40;
-    private const double FillMs = 1100, SteamMs = 2400, SteamDelayMs = FillMs * 0.7;
+    private const double FillMs = 1100, SteamMs = 3400, SteamDelayMs = FillMs * 0.7; // fumée : 2,4 s avant 3.9.5
 
-    /// <summary>Raccourcis : sans limite (bascule), pendant une durée, extinction, désactiver.</summary>
-    public const int HotkeyIndefinite = 1, HotkeyTimed = 2, HotkeyShutdown = 3, HotkeyOff = 4;
+    /// <summary>Raccourcis : sans limite (bascule), pendant une durée, extinction, désactiver, mise en veille (3.9.5).</summary>
+    public const int HotkeyIndefinite = 1, HotkeyTimed = 2, HotkeyShutdown = 3, HotkeyOff = 4, HotkeySleep = 5;
 
     // Menu
-    private const nuint IdIndefinite = 10, IdOff = 11, IdDisplay = 12, IdSettings = 13, IdTimedCustom = 30, IdShutdownCustom = 50;
-    private const nuint IdTimedBase = 20, IdShutdownBase = 40;
+    private const nuint IdIndefinite = 10, IdOff = 11, IdDisplay = 12, IdSettings = 13, IdTimedCustom = 30, IdShutdownCustom = 50, IdSleepCustom = 70;
+    private const nuint IdTimedBase = 20, IdShutdownBase = 40, IdSleepBase = 60;
     public static readonly int[] TimedPresets = [15, 30, 60, 120, 240, 480];
     public static readonly int[] ShutdownPresets = [15, 30, 60, 120, 240];
+    public static readonly int[] SleepPresets = [15, 30, 60, 120, 240];
 
     private readonly uint _taskbarCreated, _caffeineMessage;
     private readonly Func<CaffeineSnapshot> _state;
@@ -39,7 +40,7 @@ internal sealed unsafe class CaffeineTray : NativeWindow
     private float _fillFrom;
 
     public event Action<CaffeineMode, int>? ModeRequested;      // mode, minutes (0 = sans limite / désactiver)
-    public event Action<CaffeineMode>? CustomDurationRequested; // Timed ou Shutdown
+    public event Action<CaffeineMode>? CustomDurationRequested; // Timed, Shutdown ou Sleep
     public event Action? KeepDisplayToggled;
     public event Action? SettingsRequested;
     public event Action<int>? HotkeyPressed;
@@ -69,7 +70,7 @@ internal sealed unsafe class CaffeineTray : NativeWindow
     {
         User32.KillTimer(Handle, SteamTimer);
         User32.KillTimer(Handle, HoverTimer);
-        for (int id = HotkeyIndefinite; id <= HotkeyOff; id++) User32.UnregisterHotKey(Handle, id);
+        for (int id = HotkeyIndefinite; id <= HotkeySleep; id++) User32.UnregisterHotKey(Handle, id);
         if (_added)
         {
             var data = Data(0);
@@ -157,7 +158,13 @@ internal sealed unsafe class CaffeineTray : NativeWindow
         int size = User32.GetSystemMetricsForDpi(User32.SM_CXSMICON, dpi);
         var s = _state();
         var (ink, accent) = CaffeineIcon.TrayColors();
-        uint fill = s.Mode == CaffeineMode.Shutdown ? CaffeineIcon.ShutdownColor(Theme.SystemUsesLightTheme()) : accent;
+        bool light = Theme.SystemUsesLightTheme();
+        uint fill = s.Mode switch
+        {
+            CaffeineMode.Shutdown => CaffeineIcon.ShutdownColor(light),
+            CaffeineMode.Sleep => CaffeineIcon.SleepColor(light),
+            _ => accent,
+        };
         nint old = _icon;
         bool on = s.Mode != CaffeineMode.Off;
         _icon = CaffeineIcon.Render(size, on ? ShownLevel(s.Level) : s.Level, fill, ink, on ? SteamPhase : -1);
@@ -172,23 +179,28 @@ internal sealed unsafe class CaffeineTray : NativeWindow
         string header = s.Mode switch
         {
             CaffeineMode.Indefinite => L.T("Caf.Name") + " — " + L.T("Caf.NoLimit"),
-            CaffeineMode.Timed or CaffeineMode.Shutdown when s.Remaining is { } r => L.T("Caf.Name") + " — " + CaffeineCard.Format(r),
+            CaffeineMode.Timed or CaffeineMode.Shutdown or CaffeineMode.Sleep when s.Remaining is { } r => L.T("Caf.Name") + " — " + CaffeineCard.Format(r),
             _ => L.T("Caf.Name"),
         };
         var menu = User32.CreatePopupMenu();
         var timed = User32.CreatePopupMenu();
         var shutdown = User32.CreatePopupMenu();
+        var sleep = User32.CreatePopupMenu();
         for (int i = 0; i < TimedPresets.Length; i++) User32.AppendMenuW(timed, User32.MF_STRING, IdTimedBase + (nuint)i, Preset(TimedPresets[i]));
         User32.AppendMenuW(timed, User32.MF_SEPARATOR, 0, null);
         User32.AppendMenuW(timed, User32.MF_STRING, IdTimedCustom, L.T("Caf.Menu.Custom"));
         for (int i = 0; i < ShutdownPresets.Length; i++) User32.AppendMenuW(shutdown, User32.MF_STRING, IdShutdownBase + (nuint)i, Preset(ShutdownPresets[i]));
         User32.AppendMenuW(shutdown, User32.MF_SEPARATOR, 0, null);
         User32.AppendMenuW(shutdown, User32.MF_STRING, IdShutdownCustom, L.T("Caf.Menu.Custom"));
+        for (int i = 0; i < SleepPresets.Length; i++) User32.AppendMenuW(sleep, User32.MF_STRING, IdSleepBase + (nuint)i, Preset(SleepPresets[i]));
+        User32.AppendMenuW(sleep, User32.MF_SEPARATOR, 0, null);
+        User32.AppendMenuW(sleep, User32.MF_STRING, IdSleepCustom, L.T("Caf.Menu.Custom"));
 
         User32.AppendMenuW(menu, User32.MF_STRING | User32.MF_GRAYED, 0, header);
         User32.AppendMenuW(menu, User32.MF_SEPARATOR, 0, null);
         User32.AppendMenuW(menu, User32.MF_STRING | (s.Mode == CaffeineMode.Indefinite ? User32.MF_CHECKED : 0), IdIndefinite, L.T("Caf.Menu.Indefinite"));
         User32.AppendMenuW(menu, User32.MF_POPUP | (s.Mode == CaffeineMode.Timed ? User32.MF_CHECKED : 0), (nuint)timed, L.T("Caf.Menu.Timed"));
+        User32.AppendMenuW(menu, User32.MF_POPUP | (s.Mode == CaffeineMode.Sleep ? User32.MF_CHECKED : 0), (nuint)sleep, L.T("Caf.Menu.Sleep"));
         User32.AppendMenuW(menu, User32.MF_POPUP | (s.Mode == CaffeineMode.Shutdown ? User32.MF_CHECKED : 0), (nuint)shutdown, L.T("Caf.Menu.Shutdown"));
         User32.AppendMenuW(menu, User32.MF_STRING | (s.Mode == CaffeineMode.Off ? User32.MF_GRAYED : 0), IdOff, L.T("Caf.Menu.Off"));
         User32.AppendMenuW(menu, User32.MF_SEPARATOR, 0, null);
@@ -207,6 +219,8 @@ internal sealed unsafe class CaffeineTray : NativeWindow
         else if (id == IdSettings) SettingsRequested?.Invoke();
         else if (id == IdTimedCustom) CustomDurationRequested?.Invoke(CaffeineMode.Timed);
         else if (id == IdShutdownCustom) CustomDurationRequested?.Invoke(CaffeineMode.Shutdown);
+        else if (id == IdSleepCustom) CustomDurationRequested?.Invoke(CaffeineMode.Sleep);
+        else if (id >= IdSleepBase && id < IdSleepBase + (nuint)SleepPresets.Length) ModeRequested?.Invoke(CaffeineMode.Sleep, SleepPresets[(int)(id - IdSleepBase)]);
         else if (id >= IdTimedBase && id < IdTimedBase + (nuint)TimedPresets.Length) ModeRequested?.Invoke(CaffeineMode.Timed, TimedPresets[(int)(id - IdTimedBase)]);
         else if (id >= IdShutdownBase && id < IdShutdownBase + (nuint)ShutdownPresets.Length) ModeRequested?.Invoke(CaffeineMode.Shutdown, ShutdownPresets[(int)(id - IdShutdownBase)]);
     }
@@ -243,7 +257,7 @@ internal sealed unsafe class CaffeineTray : NativeWindow
                 }
                 return 0;
 
-            case User32.WM_HOTKEY when wParam is >= HotkeyIndefinite and <= HotkeyOff:
+            case User32.WM_HOTKEY when wParam is >= HotkeyIndefinite and <= HotkeySleep:
                 HotkeyPressed?.Invoke((int)wParam);
                 return 0;
 
@@ -269,7 +283,7 @@ internal sealed unsafe class CaffeineTray : NativeWindow
         if (msg != 0 && msg == _caffeineMessage)
         {
             int minutes = (int)lParam;
-            if (minutes > 0) ModeRequested?.Invoke(wParam == 2 ? CaffeineMode.Shutdown : CaffeineMode.Timed, minutes);
+            if (minutes > 0) ModeRequested?.Invoke(wParam switch { 2 => CaffeineMode.Shutdown, 3 => CaffeineMode.Sleep, _ => CaffeineMode.Timed }, minutes);
             return 0;
         }
         if (msg != 0 && msg == _taskbarCreated)

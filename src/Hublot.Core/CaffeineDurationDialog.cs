@@ -6,17 +6,18 @@ namespace HublotCore;
 
 /// <summary>
 /// Durée personnalisée de Caféine (menu de la tasse › Autre durée…) : heures et minutes, puis la durée est envoyée
-/// au service (<see cref="Native.PostCaffeine"/>). <paramref name="shutdown"/> : « éteindre le PC dans ».
+/// au service (<see cref="Native.PostCaffeine"/>). <paramref name="kind"/> : 1 « maintenir actif pendant »,
+/// 2 « éteindre le PC dans », 3 « mettre en veille dans » (3.9.5) — le wParam du message envoyé au service.
 /// </summary>
 internal sealed class CaffeineDurationDialog : Window
 {
     private readonly ComboBox _hours = new() { Width = 90 }, _minutes = new() { Width = 90 };
     private readonly TextBlock _error = new() { Margin = new Thickness(0, 12, 0, 0), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
-    private readonly bool _shutdown;
+    private readonly int _kind;
 
-    public CaffeineDurationDialog(bool shutdown)
+    public CaffeineDurationDialog(int kind)
     {
-        _shutdown = shutdown;
+        _kind = kind is 2 or 3 ? kind : 1;
         Title = L.T("Caf.Name");
         SizeToContent = SizeToContent.WidthAndHeight;
         ResizeMode = ResizeMode.NoResize;
@@ -41,7 +42,7 @@ internal sealed class CaffeineDurationDialog : Window
         buttons.Children.Add(cancel);
 
         var panel = new StackPanel { Margin = new Thickness(24), MinWidth = 320 };
-        panel.Children.Add(new TextBlock { Text = L.T(shutdown ? "Caf.Dialog.Shutdown" : "Caf.Dialog.Timed"), FontSize = 16, FontWeight = FontWeights.SemiBold });
+        panel.Children.Add(new TextBlock { Text = L.T(_kind switch { 2 => "Caf.Dialog.Shutdown", 3 => "Caf.Dialog.Sleep", _ => "Caf.Dialog.Timed" }), FontSize = 16, FontWeight = FontWeights.SemiBold });
         panel.Children.Add(row);
         panel.Children.Add(_error);
         panel.Children.Add(buttons);
@@ -56,7 +57,7 @@ internal sealed class CaffeineDurationDialog : Window
             ShowError(L.T("Caf.Dialog.Zero"));
             return;
         }
-        if (!Native.PostCaffeine(_shutdown ? 2 : 1, minutes))
+        if (!Native.PostCaffeine(_kind, minutes))
         {
             ShowError(L.T("Caf.Dialog.NotRunning"));
             return;

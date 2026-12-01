@@ -14,6 +14,9 @@ internal static class CaffeineIcon
     /// <summary>Orange d’extinction, plus soutenu sur une barre des tâches claire.</summary>
     public static uint ShutdownColor(bool light) => light ? 0xFFD83B01 : 0xFFFF9A3C;
 
+    /// <summary>Violet de mise en veille programmée (3.9.5), plus soutenu sur une barre des tâches claire.</summary>
+    public static uint SleepColor(bool light) => light ? 0xFF6B4FBB : 0xFFB9A4FF;
+
     /// <summary>Contour et café pour la zone de notification (barre des tâches claire ou sombre).</summary>
     public static (uint Ink, uint Accent) TrayColors()
     {
@@ -41,8 +44,52 @@ internal static class CaffeineIcon
     /// </remarks>
     public static void Draw(Canvas c, RectF box, float level, uint fill, uint ink, float steam)
     {
-        float u = box.Width / 16f;
         float stroke = Math.Max(1, MathF.Round(box.Width / 11f));
+        if (steam < 0)
+        {
+            DrawCup(c, box, level, fill, ink, stroke);
+            return;
+        }
+
+        // Fumée (3.9.5, plus marquée et plus longue) : la tasse s'abaisse doucement (jusqu'à 78 %, ancrée en bas) pour
+        // libérer le haut du carré (le fond ne bouge pas), deux volutes montent du bord en ondulant et en s'élargissant — deux bouffées, celle
+        // de droite un peu après celle de gauche, trait aussi épais que la tasse —, puis la tasse reprend sa taille.
+        float u = box.Width / 16f;
+        float phase = Math.Clamp(steam, 0, 1);
+        float dip = Math.Min(SmoothStep(phase / 0.15f), SmoothStep((1 - phase) / 0.25f));
+        float scale = 1 - 0.22f * dip, size = box.Width * scale;
+        var cupBox = new RectF(box.X + (box.Width - size) / 2, box.Bottom - size - 2.0f * u * (1 - scale), size, size);
+        var (rim, left, right) = DrawCup(c, cupBox, level, fill, ink, stroke);
+
+        const int puffs = 2;
+        float top = box.Y + stroke / 2, baseY = rim - stroke;
+        float span = baseY - top, len = 0.85f * span;
+        if (span < 1) return;
+        float cx = (left + right) / 2;
+        Span<PointF> wisp = stackalloc PointF[10];
+        for (int w = 0; w < 2; w++)
+        {
+            float local = phase * (puffs + 0.25f) - w * 0.25f;
+            if (local < 0 || local >= puffs) continue;
+            float rise = local % 1;
+            float alpha = MathF.Pow(MathF.Sin(MathF.PI * rise), 0.5f) * dip;
+            if (alpha < 0.03f) continue;
+            float x = cx + (w == 0 ? -0.22f : 0.22f) * (right - left);
+            float tail = baseY + 0.3f * len - (span - 0.7f * len) * (float)Easing.Decelerate(rise);
+            for (int i = 0; i < wisp.Length; i++)
+            {
+                float t = i / (float)(wisp.Length - 1);
+                float wave = MathF.Sin((t * 1.1f + rise * 0.9f + w * 0.5f) * MathF.PI * 2) * 0.8f * u * (0.3f + 0.7f * t);
+                wisp[i] = new(x + wave, Math.Clamp(tail - t * len, top, baseY));
+            }
+            c.StrokePolyline(wisp, stroke, Shell.PopupRenderer.WithAlpha(ink, alpha));
+        }
+    }
+
+    /// <summary>La tasse seule dans <paramref name="box"/> ; renvoie le bord et les parois (pour la fumée).</summary>
+    private static (float Rim, float Left, float Right) DrawCup(Canvas c, RectF box, float level, uint fill, uint ink, float stroke)
+    {
+        float u = box.Width / 16f;
         // Trait impair : centre sur un demi-pixel ; pair : sur un pixel entier (bords nets).
         float Snap(float v) => (int)stroke % 2 == 1 ? MathF.Floor(v) + 0.5f : MathF.Round(v);
         uint line = level < 0 ? Shell.PopupRenderer.WithAlpha(ink, 0.6f) : ink;
@@ -113,26 +160,12 @@ internal static class CaffeineIcon
             handle[i] = new(right + hrx * (float)Math.Cos(a), hcy + hry * (float)Math.Sin(a));
         }
         c.StrokePolyline(handle, stroke, line);
+        return (rim, left, right);
+    }
 
-        // Fumée : deux volutes au-dessus du bord, deux bouffées successives, puis elles s'estompent.
-        if (steam >= 0)
-        {
-            float phase = Math.Clamp(steam, 0, 1);
-            float rise = phase * 2 % 1;
-            float alpha = (float)Math.Sin(Math.PI * rise) * (phase < 0.5f ? 0.95f : 0.8f);
-            uint smoke = Shell.PopupRenderer.WithAlpha(ink, alpha);
-            float wispStroke = Math.Max(1, stroke * 0.75f);
-            Span<PointF> wisp = stackalloc PointF[7];
-            foreach (float x in new[] { cx - 1.7f * u, cx + 1.7f * u })
-            {
-                for (int i = 0; i < wisp.Length; i++)
-                {
-                    float t = i / (float)(wisp.Length - 1);
-                    float y = rim - stroke - (0.2f + rise * 0.6f + t * 1.7f) * u;
-                    wisp[i] = new(x + 0.6f * u * (float)Math.Sin((t + rise) * Math.PI * 2), Math.Max(box.Y + wispStroke / 2, y));
-                }
-                c.StrokePolyline(wisp, wispStroke, smoke);
-            }
-        }
+    private static float SmoothStep(float x)
+    {
+        x = Math.Clamp(x, 0, 1);
+        return x * x * (3 - 2 * x);
     }
 }

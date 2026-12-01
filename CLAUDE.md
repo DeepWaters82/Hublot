@@ -366,10 +366,20 @@ et journalise relectures et popups ; `--audio FICHIER` liste points de terminais
 - **3.9.4** : centrage **optique** — le corps de la tasse est centré (paroi droite en miroir de la gauche), l'anse
   dépasse dans la marge de droite ; centrer le cadre anse comprise faisait paraître la tasse décalée à gauche
   (capture de l'utilisateur). Tasse de la carte : 32 DIP.
-- Raccourcis : `RegisterHotKey` ids 1–4 sur la fenêtre Caféine, `(mods << 16) | vk`, désactivés par défaut
-  (Ctrl + Alt + Maj + K / T / E / X).
-- « Autre durée… » : le service lance `HublotCore.exe --caffeine timed|shutdown` (`CaffeineDurationDialog`) qui
-  répond par le message `Hublot.Caffeine` (wParam 1 = durée, 2 = extinction ; lParam = minutes) à la classe
+- **3.9.5** : mode **Mettre en veille dans** (`CaffeineMode.Sleep`, violet `CaffeineIcon.SleepColor`) : PC gardé éveillé
+  jusqu'à l'échéance (comme les autres modes à échéance, `HasEnd`), avertissement annulable, puis carte
+  `GoingToSleep` avec compte à rebours de `DurationSeconds` (5–30 s, pour rester visible jusqu'au bout ; clic ou
+  tout changement de mode = annuler), puis `SleepPower.Sleep` (`SetSuspendState(0,0,0)` après activation de
+  SeShutdownPrivilege ; `Interop/SleepPower.cs` — **ne pas confondre** avec `Interop/Power.cs` = `PowerApi` du module
+  Alimentation). Menu : sous-menu + « Autre durée… » (`--caffeine sleep`, wParam 3), raccourci id 5 (Ctrl+Alt+Maj+V,
+  désactivé). **Non testé en vrai** (la mise en veille n'a pas été déclenchée).
+  Fumée plus marquée : la tasse s'abaisse (78 %, fond fixe) le temps de la fumée, deux volutes ondulées montent du
+  bord jusqu'en haut du carré ; 3,4 s dans la zone de notification (2,4 avant), 2,6 s dans la carte (1,6 avant).
+  Planche `--snapshot` : `cafeine-fumee.png` (image par image).
+- Raccourcis : `RegisterHotKey` ids 1–5 sur la fenêtre Caféine, `(mods << 16) | vk`, désactivés par défaut
+  (Ctrl + Alt + Maj + K / T / E / X / V).
+- « Autre durée… » : le service lance `HublotCore.exe --caffeine timed|shutdown|sleep` (`CaffeineDurationDialog`) qui
+  répond par le message `Hublot.Caffeine` (wParam 1 = durée, 2 = extinction, 3 = mise en veille ; lParam = minutes) à la classe
   `Hublot.Caffeine` (`Native.PostCaffeine`).
 - `CaffeineKeepDisplay` est aussi écrit par le service (menu) : recopié par `SyncServiceOwned`.
 - `Stop()` détruit la fenêtre (`DestroyHandle`), sinon une réactivation laisserait une seconde fenêtre.
