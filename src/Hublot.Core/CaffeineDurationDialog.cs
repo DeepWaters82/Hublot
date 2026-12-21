@@ -7,7 +7,7 @@ namespace HublotCore;
 /// <summary>
 /// Durée personnalisée de Caféine (menu de la tasse › Autre durée…) : heures et minutes, puis la durée est envoyée
 /// au service (<see cref="Native.PostCaffeine"/>). <paramref name="kind"/> : 1 « maintenir actif pendant »,
-/// 2 « éteindre le PC dans », 3 « mettre en veille dans » (3.9.5) — le wParam du message envoyé au service.
+/// 2 « éteindre le PC dans », 3 « mettre en veille dans » (3.9.5), 4 « mettre en veille prolongée dans » (3.9.6) — le wParam du message envoyé au service.
 /// </summary>
 internal sealed class CaffeineDurationDialog : Window
 {
@@ -17,7 +17,7 @@ internal sealed class CaffeineDurationDialog : Window
 
     public CaffeineDurationDialog(int kind)
     {
-        _kind = kind is 2 or 3 ? kind : 1;
+        _kind = kind is >= 2 and <= 4 ? kind : 1;
         Title = L.T("Caf.Name");
         SizeToContent = SizeToContent.WidthAndHeight;
         ResizeMode = ResizeMode.NoResize;
@@ -42,7 +42,7 @@ internal sealed class CaffeineDurationDialog : Window
         buttons.Children.Add(cancel);
 
         var panel = new StackPanel { Margin = new Thickness(24), MinWidth = 320 };
-        panel.Children.Add(new TextBlock { Text = L.T(_kind switch { 2 => "Caf.Dialog.Shutdown", 3 => "Caf.Dialog.Sleep", _ => "Caf.Dialog.Timed" }), FontSize = 16, FontWeight = FontWeights.SemiBold });
+        panel.Children.Add(new TextBlock { Text = L.T(_kind switch { 2 => "Caf.Dialog.Shutdown", 3 => "Caf.Dialog.Sleep", 4 => "Caf.Dialog.Hibernate", _ => "Caf.Dialog.Timed" }), FontSize = 16, FontWeight = FontWeights.SemiBold });
         panel.Children.Add(row);
         panel.Children.Add(_error);
         panel.Children.Add(buttons);

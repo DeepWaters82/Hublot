@@ -128,7 +128,7 @@ public sealed class Settings
     public bool AudioNotifyUnplugged { get; set; } = true;
 
     // Module « Caféine » (3.9.0) : garder le PC éveillé (indéfiniment, pendant une durée), ou l’éteindre après une durée.
-    public bool ModuleCaffeine { get; set; } = true;
+    public bool ModuleCaffeine { get; set; } // 3.9.6 : désactivé par défaut
     /// <summary>Écran aussi gardé allumé pendant Caféine (sinon seul le PC reste éveillé, l’écran peut s’éteindre).</summary>
     public bool CaffeineKeepDisplay { get; set; } = true;
     /// <summary>Popup d’avertissement ces minutes avant la fin de Caféine ou l’extinction.</summary>
@@ -146,13 +146,18 @@ public sealed class Settings
     public int CaffeineHotkeyOff { get; set; } = (ModControl | ModAlt | ModShift) << 16 | 0x58; // X
     public bool CaffeineHotkeySleepEnabled { get; set; } // 3.9.5 : mettre en veille dans (durée des raccourcis)
     public int CaffeineHotkeySleep { get; set; } = (ModControl | ModAlt | ModShift) << 16 | 0x56; // V
+    public bool CaffeineHotkeyHibernateEnabled { get; set; } // 3.9.6 : mettre en veille prolongée dans
+    public int CaffeineHotkeyHibernate { get; set; } = (ModControl | ModAlt | ModShift) << 16 | 0x48; // H
 
     // Module « Transferts de fichiers » (3.9.0) : progression des copies de l’Explorateur dans une carte déplaçable.
-    public bool ModuleTransfers { get; set; } = true;
+    public bool ModuleTransfers { get; set; } // 3.9.6 : désactivé par défaut
     /// <summary>Boutons pause / reprise et annuler sur la carte.</summary>
     public bool TransferControls { get; set; } = true;
     /// <summary>Fenêtre de Windows en « Moins de détails » : Hublot l’agrandit une fois pour lire nom, temps et éléments restants.</summary>
     public bool TransferExpandDetails { get; set; } = true;
+    /// <summary>Carte seulement pour une opération d’au moins <see cref="TransferMinSizeGb"/> Go (3.9.6).</summary>
+    public bool TransferMinSizeEnabled { get; set; } = true;
+    public int TransferMinSizeGb { get; set; } = 10;
     /// <summary>Emplacement et écran de la carte, changés en la faisant glisser à la souris et enregistrés par le service.</summary>
     public PopupPosition TransferPosition { get; set; } = PopupPosition.TopRight;
     public PopupMonitor TransferMonitor { get; set; } = PopupMonitor.Primary;
@@ -407,11 +412,15 @@ public sealed class Settings
         Add(nameof(CaffeineHotkeyShutdown), CaffeineHotkeyShutdown);
         Add(nameof(CaffeineHotkeySleepEnabled), CaffeineHotkeySleepEnabled);
         Add(nameof(CaffeineHotkeySleep), CaffeineHotkeySleep);
+        Add(nameof(CaffeineHotkeyHibernateEnabled), CaffeineHotkeyHibernateEnabled);
+        Add(nameof(CaffeineHotkeyHibernate), CaffeineHotkeyHibernate);
         Add(nameof(CaffeineHotkeyOffEnabled), CaffeineHotkeyOffEnabled);
         Add(nameof(CaffeineHotkeyOff), CaffeineHotkeyOff);
         Add(nameof(ModuleTransfers), ModuleTransfers);
         Add(nameof(TransferControls), TransferControls);
         Add(nameof(TransferExpandDetails), TransferExpandDetails);
+        Add(nameof(TransferMinSizeEnabled), TransferMinSizeEnabled);
+        Add(nameof(TransferMinSizeGb), TransferMinSizeGb);
         Add(nameof(TransferPosition), TransferPosition);
         Add(nameof(TransferMonitor), TransferMonitor);
         Add(nameof(TransferMonitorDevice), TransferMonitorDevice);
@@ -521,11 +530,15 @@ public sealed class Settings
             case nameof(CaffeineHotkeyShutdown): CaffeineHotkeyShutdown = ParseInt(value, CaffeineHotkeyShutdown, 0, 0xFFFFF); break;
             case nameof(CaffeineHotkeySleepEnabled): CaffeineHotkeySleepEnabled = ParseBool(value, CaffeineHotkeySleepEnabled); break;
             case nameof(CaffeineHotkeySleep): CaffeineHotkeySleep = ParseInt(value, CaffeineHotkeySleep, 0, 0xFFFFF); break;
+            case nameof(CaffeineHotkeyHibernateEnabled): CaffeineHotkeyHibernateEnabled = ParseBool(value, CaffeineHotkeyHibernateEnabled); break;
+            case nameof(CaffeineHotkeyHibernate): CaffeineHotkeyHibernate = ParseInt(value, CaffeineHotkeyHibernate, 0, 0xFFFFF); break;
             case nameof(CaffeineHotkeyOffEnabled): CaffeineHotkeyOffEnabled = ParseBool(value, CaffeineHotkeyOffEnabled); break;
             case nameof(CaffeineHotkeyOff): CaffeineHotkeyOff = ParseInt(value, CaffeineHotkeyOff, 0, 0xFFFFF); break;
             case nameof(ModuleTransfers): ModuleTransfers = ParseBool(value, ModuleTransfers); break;
             case nameof(TransferControls): TransferControls = ParseBool(value, TransferControls); break;
             case nameof(TransferExpandDetails): TransferExpandDetails = ParseBool(value, TransferExpandDetails); break;
+            case nameof(TransferMinSizeEnabled): TransferMinSizeEnabled = ParseBool(value, TransferMinSizeEnabled); break;
+            case nameof(TransferMinSizeGb): TransferMinSizeGb = ParseInt(value, TransferMinSizeGb, 1, 10000); break;
             case nameof(TransferPosition): TransferPosition = ParseEnum(value, TransferPosition); break;
             case nameof(TransferMonitor): TransferMonitor = ParseEnum(value, TransferMonitor); break;
             case nameof(TransferMonitorDevice): TransferMonitorDevice = value; break;

@@ -819,6 +819,12 @@
                                 <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding CaffeineHotkeySleepEnabled}" />
                             </StackPanel>
                         </local:SettingsCard>
+                        <local:SettingsCard Icon="&#xE7E8;" Header="{local:Tr Caf.Menu.Hibernate}" Description="{local:Tr Caf.HkHibernateDescription}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBox Tag="Caffeine.Hibernate" Width="190" IsReadOnly="True" Text="{Binding CaffeineHotkeyHibernateText, Mode=OneWay}" TextAlignment="Center" VerticalAlignment="Center" Margin="0,0,16,0" Cursor="Hand" PreviewKeyDown="OnHotkeyKeyDown" IsEnabled="{Binding CaffeineHotkeyHibernateEnabled}" />
+                                <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding CaffeineHotkeyHibernateEnabled}" />
+                            </StackPanel>
+                        </local:SettingsCard>
                         <local:SettingsCard Icon="&#xE765;" Header="{local:Tr Caf.Menu.Shutdown}" Description="{local:Tr Caf.HkShutdownDescription}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBox Tag="Caffeine.Shutdown" Width="190" IsReadOnly="True" Text="{Binding CaffeineHotkeyShutdownText, Mode=OneWay}" TextAlignment="Center" VerticalAlignment="Center" Margin="0,0,16,0" Cursor="Hand" PreviewKeyDown="OnHotkeyKeyDown" IsEnabled="{Binding CaffeineHotkeyShutdownEnabled}" />
@@ -863,6 +869,13 @@
                         </local:SettingsCard>
                         <local:SettingsCard Icon="&#xE8A5;" Header="{local:Tr Xfer.Expand}" Description="{local:Tr Xfer.ExpandDescription}">
                             <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding TransferExpandDetails}" />
+                        </local:SettingsCard>
+                        <local:SettingsCard Icon="&#xEDA2;" Header="{local:Tr Xfer.MinSize}" Description="{local:Tr Xfer.MinSizeDescription}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBox Width="80" Text="{Binding TransferMinSizeText}" TextAlignment="Right" VerticalAlignment="Center" IsEnabled="{Binding TransferMinSizeEnabled}" KeyDown="OnNumberBoxKeyDown" />
+                                <TextBlock Text="{local:Tr Xfer.Gb}" VerticalAlignment="Center" Margin="8,0,16,0" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding TransferMinSizeEnabled}" />
+                            </StackPanel>
                         </local:SettingsCard>
                         <local:SettingsCard Icon="&#xE765;" Header="{local:Tr Xfer.Hotkey}" Description="{local:Tr Xfer.HotkeyDescription}">
                             <StackPanel Orientation="Horizontal">

@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Hublot.Interop;
 
-/// <summary>Mise en veille du PC (Caféine › « Mettre en veille dans », 3.9.5).</summary>
+/// <summary>Mise en veille du PC (Caféine › « Mettre en veille dans », 3.9.5 ; « veille prolongée », 3.9.6).</summary>
 internal static unsafe partial class SleepPower
 {
     private const uint TOKEN_ADJUST_PRIVILEGES = 0x20, TOKEN_QUERY = 0x8, SE_PRIVILEGE_ENABLED = 0x2;
@@ -20,10 +20,28 @@ internal static unsafe partial class SleepPower
     /// privilège SeShutdownPrivilege, que tout utilisateur possède mais désactivé : on l'active d'abord. Renvoie
     /// false si Windows refuse (code d'erreur dans <paramref name="error"/>).
     /// </summary>
-    public static bool Sleep(out int error)
+    public static bool Sleep(out int error) => Suspend(hibernate: false, out error);
+
+    /// <summary>Veille prolongée (S4, 3.9.6) : refusée par Windows si elle est désactivée (powercfg /h off).</summary>
+    public static bool Hibernate(out int error) => Suspend(hibernate: true, out error);
+
+    /// <summary>La veille prolongée est-elle possible (activée, fichier d'hibernation présent) ?</summary>
+    public static bool HibernateAllowed()
+    {
+        try
+        {
+            return IsPwrHibernateAllowed() != 0;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private static bool Suspend(bool hibernate, out int error)
     {
         EnableShutdownPrivilege();
-        if (SetSuspendState(0, 0, 0) != 0)
+        if (SetSuspendState(hibernate ? (byte)1 : (byte)0, 0, 0) != 0)
         {
             error = 0;
             return true;
@@ -31,6 +49,9 @@ internal static unsafe partial class SleepPower
         error = Marshal.GetLastPInvokeError();
         return false;
     }
+
+    [LibraryImport("powrprof.dll")]
+    private static partial byte IsPwrHibernateAllowed();
 
     private static void EnableShutdownPrivilege()
     {

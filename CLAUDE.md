@@ -376,10 +376,19 @@ et journalise relectures et popups ; `--audio FICHIER` liste points de terminais
   Fumée plus marquée : la tasse s'abaisse (78 %, fond fixe) le temps de la fumée, deux volutes ondulées montent du
   bord jusqu'en haut du carré ; 3,4 s dans la zone de notification (2,4 avant), 2,6 s dans la carte (1,6 avant).
   Planche `--snapshot` : `cafeine-fumee.png` (image par image).
-- Raccourcis : `RegisterHotKey` ids 1–5 sur la fenêtre Caféine, `(mods << 16) | vk`, désactivés par défaut
-  (Ctrl + Alt + Maj + K / T / E / X / V).
-- « Autre durée… » : le service lance `HublotCore.exe --caffeine timed|shutdown|sleep` (`CaffeineDurationDialog`) qui
-  répond par le message `Hublot.Caffeine` (wParam 1 = durée, 2 = extinction, 3 = mise en veille ; lParam = minutes) à la classe
+- **3.9.6** : mode **Mettre en veille prolongée dans** (`CaffeineMode.Hibernate`, bleu nuit `CaffeineIcon.HibernateColor`),
+  même déroulement que la veille (carte `GoingToSleep`, textes choisis selon `Mode`, `_sleepMode`), puis
+  `SleepPower.Hibernate` (`SetSuspendState(1,0,0)`) ; refusée → veille simple. Sous-menu grisé (« Veille prolongée
+  désactivée sur ce PC ») si `IsPwrHibernateAllowed` est faux ; raccourci id 6 (Ctrl+Alt+Maj+H) → popup dans ce cas.
+  Menu ids 80 / 90, `--caffeine hibernate`, wParam 4. **Non testé en vrai.**
+  Tasse de la zone de notification plus épaisse (`Draw(…, tray: true)`) : trait `max(2, round(taille / 8))` = 2 px à
+  16-20, 3 à 24, 4 à 32 ; corps plus étroit (paroi à 3,75 / 16 au lieu de 3,3) pour garder le trou de l'anse ; contour
+  désactivé à 80 % (60 % dans la carte). La carte garde le trait fin.
+  Caféine et Transferts **désactivés par défaut** (ne change rien pour un settings.ini existant : Hublot Core écrit toutes les clés).
+- Raccourcis : `RegisterHotKey` ids 1–6 sur la fenêtre Caféine, `(mods << 16) | vk`, désactivés par défaut
+  (Ctrl + Alt + Maj + K / T / E / X / V / H).
+- « Autre durée… » : le service lance `HublotCore.exe --caffeine timed|shutdown|sleep|hibernate` (`CaffeineDurationDialog`) qui
+  répond par le message `Hublot.Caffeine` (wParam 1 = durée, 2 = extinction, 3 = mise en veille, 4 = veille prolongée ; lParam = minutes) à la classe
   `Hublot.Caffeine` (`Native.PostCaffeine`).
 - `CaffeineKeepDisplay` est aussi écrit par le service (menu) : recopié par `SyncServiceOwned`.
 - `Stop()` détruit la fenêtre (`DestroyHandle`), sinon une réactivation laisserait une seconde fenêtre.
@@ -422,6 +431,10 @@ et journalise relectures et popups ; `--audio FICHIER` liste points de terminais
 - Raccourci (3.9.1) : `TransferHotkey` (Ctrl + Alt + T par défaut, `(mods << 16) | vk`), id 3 sur la fenêtre de
   `TrayIcon` (`TransfersHotkey`) → `ToggleFromHotkey` : carte affichée → masquée (comme Fermer), masquée → réaffichée
   (`_closed` vidé) ; aucun transfert → popup « Aucun transfert en cours ».
+- Seuil de taille (3.9.6) : `TransferMinSizeEnabled` (activé) + `TransferMinSizeGb` (10, 1 à 10 000, saisie libre dans
+  Hublot Core). `Track.TotalBytes` = max des estimations octets restants ÷ (1 − pour cent) ; `Qualified` verrouillé à
+  vrai une fois le seuil atteint. Taille inconnue : on attend ; option « détails » désactivée : pas de filtre. Le raccourci
+  qualifie toutes les opérations présentes (les petites s'affichent aussi).
 - `TransferCard` : 360 DIP, 176 par opération (3.9.1 ; 400 × 200 en 3.9.0, jugée trop grande), 3 au plus ; accent en cours, `Caution` en pause / conflit, `Success`
   terminé ; pourcentage animé entre deux lectures (450 ms). Parties : section × 100 + 0 (fenêtre de Windows au premier
   plan), 1 pause, 2 annuler, 3+ choix.

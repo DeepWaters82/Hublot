@@ -17,6 +17,9 @@ internal static class CaffeineIcon
     /// <summary>Violet de mise en veille programmée (3.9.5), plus soutenu sur une barre des tâches claire.</summary>
     public static uint SleepColor(bool light) => light ? 0xFF6B4FBB : 0xFFB9A4FF;
 
+    /// <summary>Bleu nuit de veille prolongée programmée (3.9.6), plus soutenu sur une barre des tâches claire.</summary>
+    public static uint HibernateColor(bool light) => light ? 0xFF2B5797 : 0xFF7FB2FF;
+
     /// <summary>Contour et café pour la zone de notification (barre des tâches claire ou sombre).</summary>
     public static (uint Ink, uint Accent) TrayColors()
     {
@@ -29,7 +32,7 @@ internal static class CaffeineIcon
     {
         using var c = new Canvas(size, size);
         c.Clear();
-        Draw(c, new RectF(0, 0, size, size), level, fill, ink, steam);
+        Draw(c, new RectF(0, 0, size, size), level, fill, ink, steam, tray: true);
         c.Flush();
         return c.ToIcon();
     }
@@ -42,12 +45,14 @@ internal static class CaffeineIcon
     /// 3.9.2 : forme de mug (bord fermé, parois droites, fond arrondi, anse ronde), sans soucoupe, qui occupe toute
     /// la hauteur ; trait d'un nombre entier de pixels et parois / bord calés sur la grille : net à 16, 20 et 24 px.
     /// </remarks>
-    public static void Draw(Canvas c, RectF box, float level, uint fill, uint ink, float steam)
+    public static void Draw(Canvas c, RectF box, float level, uint fill, uint ink, float steam, bool tray = false)
     {
-        float stroke = Math.Max(1, MathF.Round(box.Width / 11f));
+        // Zone de notification (3.9.6) : trait plus épais (2 px à 16-20, 3 px à 24, 4 px à 32) pour mieux ressortir
+        // parmi les icônes de Windows ; carte : trait fin (1 / 11 de la taille).
+        float stroke = tray ? Math.Max(2, MathF.Round(box.Width / 8f)) : Math.Max(1, MathF.Round(box.Width / 11f));
         if (steam < 0)
         {
-            DrawCup(c, box, level, fill, ink, stroke);
+            DrawCup(c, box, level, fill, ink, stroke, tray);
             return;
         }
 
@@ -59,7 +64,7 @@ internal static class CaffeineIcon
         float dip = Math.Min(SmoothStep(phase / 0.15f), SmoothStep((1 - phase) / 0.25f));
         float scale = 1 - 0.22f * dip, size = box.Width * scale;
         var cupBox = new RectF(box.X + (box.Width - size) / 2, box.Bottom - size - 2.0f * u * (1 - scale), size, size);
-        var (rim, left, right) = DrawCup(c, cupBox, level, fill, ink, stroke);
+        var (rim, left, right) = DrawCup(c, cupBox, level, fill, ink, stroke, tray);
 
         const int puffs = 2;
         float top = box.Y + stroke / 2, baseY = rim - stroke;
@@ -87,17 +92,19 @@ internal static class CaffeineIcon
     }
 
     /// <summary>La tasse seule dans <paramref name="box"/> ; renvoie le bord et les parois (pour la fumée).</summary>
-    private static (float Rim, float Left, float Right) DrawCup(Canvas c, RectF box, float level, uint fill, uint ink, float stroke)
+    private static (float Rim, float Left, float Right) DrawCup(Canvas c, RectF box, float level, uint fill, uint ink, float stroke, bool tray)
     {
         float u = box.Width / 16f;
         // Trait impair : centre sur un demi-pixel ; pair : sur un pixel entier (bords nets).
         float Snap(float v) => (int)stroke % 2 == 1 ? MathF.Floor(v) + 0.5f : MathF.Round(v);
-        uint line = level < 0 ? Shell.PopupRenderer.WithAlpha(ink, 0.6f) : ink;
+        // Désactivé : contour estompé (moins dans la zone de notification, où il doit rester lisible).
+        uint line = level < 0 ? Shell.PopupRenderer.WithAlpha(ink, tray ? 0.8f : 0.6f) : ink;
 
         // Centrage optique (3.9.3) : le CORPS de la tasse est centré dans le carré, l'anse dépasse à droite dans la marge
         // (centrer le cadre anse comprise décalait visiblement la tasse vers la gauche). Paroi gauche et bord calés sur
         // la grille, paroi droite en miroir ; marge du haut reportée en bas. La fumée monte dans la marge du haut.
-        float left = Snap(box.X + 3.3f * u), right = 2 * (box.X + box.Width / 2) - left, rim = Snap(box.Y + 2.0f * u + stroke / 2);
+        // Trait épais : corps un peu plus étroit, pour que l'anse garde son trou.
+        float left = Snap(box.X + (tray ? 3.75f : 3.3f) * u), right = 2 * (box.X + box.Width / 2) - left, rim = Snap(box.Y + 2.0f * u + stroke / 2);
         float marginY = rim - stroke / 2 - box.Y;
         float floor = box.Bottom - marginY - stroke / 2, height = floor - rim;
         float bend = rim + 0.5f * height, cx = (left + right) / 2, rx = (right - left) / 2;

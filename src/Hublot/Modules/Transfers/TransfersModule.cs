@@ -54,6 +54,10 @@ internal sealed class TransfersModule : Module
         public long DoneAt, PauseUntil;
         public bool? PauseTarget;
         public bool Cancelled;
+        /// <summary>Taille totale estimée (octets restants ÷ part restante), la plus grande vue ; -1 = inconnue.</summary>
+        public long TotalBytes = -1;
+        /// <summary>Assez grosse pour la carte (seuil de taille, 3.9.6) ; une fois vrai, le reste.</summary>
+        public bool Qualified;
     }
 
     public override string Id => "transfers";
@@ -133,6 +137,8 @@ internal sealed class TransfersModule : Module
         else
         {
             _closed.Clear();
+            // Demandée explicitement : les opérations sous le seuil de taille s'affichent aussi.
+            foreach (var track in _tracks.Values) track.Qualified = true;
             Log.Write("Transferts : carte affichée (raccourci)");
         }
         Render();
@@ -169,6 +175,7 @@ internal sealed class TransfersModule : Module
             }
             if (track.DoneAt != 0) track.DoneAt = 0; // réapparue (lecture manquée)
             Measure(track, tile, now);
+            Qualify(track, tile);
             track.Tile = tile;
             if (track.PauseTarget is { } target && (tile.Paused == target || now > track.PauseUntil)) track.PauseTarget = null;
         }
@@ -188,6 +195,33 @@ internal sealed class TransfersModule : Module
             }
         }
         Render();
+    }
+
+    /// <summary>
+    /// Seuil de taille (3.9.6, <see cref="Settings.TransferMinSizeGb"/>) : taille totale estimée d'après les octets
+    /// restants (« 9 (29,8 Go) ») et la part déjà faite, pour une opération reprise en cours de route. Taille encore
+    /// inconnue (Windows calcule) : on attend ; jamais lisible (« Moins de détails » sans l'option qui agrandit la
+    /// fenêtre) : on ne peut pas filtrer, la carte s'affiche.
+    /// </summary>
+    private void Qualify(Track track, TransferTile tile)
+    {
+        if (track.Qualified) return;
+        var settings = Host.Settings;
+        if (!settings.TransferMinSizeEnabled || !settings.TransferExpandDetails)
+        {
+            track.Qualified = true;
+            return;
+        }
+        if (tile.BytesLeft >= 0)
+        {
+            double left = tile.Percent is > 0 and < 100 ? 1 - tile.Percent / 100.0 : 1;
+            track.TotalBytes = Math.Max(track.TotalBytes, (long)(tile.BytesLeft / left));
+        }
+        if (track.TotalBytes >= (long)settings.TransferMinSizeGb << 30)
+        {
+            track.Qualified = true;
+            Log.Write($"Transferts : opération d'au moins {settings.TransferMinSizeGb} Go, carte affichée");
+        }
     }
 
     /// <summary>
@@ -255,7 +289,7 @@ internal sealed class TransfersModule : Module
     {
         if (_host is null) return;
         long now = Environment.TickCount64;
-        var views = _tracks.Values.Where(t => !t.Cancelled).OrderBy(t => t.Order).Select(t => View(t, now)).ToList();
+        var views = _tracks.Values.Where(t => !t.Cancelled && t.Qualified).OrderBy(t => t.Order).Select(t => View(t, now)).ToList();
         _closed.RemoveWhere(k => !_tracks.ContainsKey(k));
 
         bool pendingDone = _tracks.Values.Any(t => t.DoneAt != 0);

@@ -10,8 +10,8 @@ Des modules visuels pour Windows, au plus près du **Fluent Design** de Windows 
 | **Périphériques USB** | Nom et état de chaque périphérique USB branché / débranché ; pour les clés, disques et cartes mémoire, espace utilisé et restant avec une jauge. |
 | **Écrans** | Nom réel, connectique (HDMI, DisplayPort, VGA, USB-C…) et résolution d'un écran branché ou débranché. |
 | **Alimentation** | Nom du PC et charge de la batterie quand le PC portable est branché sur secteur ou débranché (en charge, autonomie restante). |
-| **Caféine** | Empêche la mise en veille : indéfiniment, pendant une durée choisie, ou jusqu'à la mise en veille ou l'extinction programmée du PC. Une tasse dans la zone de notification. |
-| **Transferts de fichiers** | Les copies de l'Explorateur dans une carte déplaçable : source, destination, progression, vitesse et graphique, temps restant, pause, annulation, conflits de noms. |
+| **Caféine** | Empêche la mise en veille : indéfiniment, pendant une durée choisie, ou jusqu'à la mise en veille, la veille prolongée ou l'extinction programmée du PC. Une tasse dans la zone de notification. Désactivé par défaut. |
+| **Transferts de fichiers** | Les copies de l'Explorateur dans une carte déplaçable : source, destination, progression, vitesse et graphique, temps restant, pause, annulation, conflits de noms. Désactivé par défaut. |
 
 ## Installation
 
@@ -106,19 +106,21 @@ paramètres) et *Fermer*.
   de Hublot. **Clic** : active / désactive (actif indéfiniment). À l'activation, la tasse se remplit puis
   deux volutes de fumée s'en échappent (la tasse s'abaisse un instant pour leur laisser la place).
 - **Clic droit** : *Actif indéfiniment*, *Maintenir actif pendant* (15 min à 8 h, ou *Autre durée…*),
-  *Mettre en veille dans* et *Éteindre le PC dans* (15 min à 4 h, ou *Autre durée…*), *Désactiver le mode Caféine*, *Garder l'écran
+  *Mettre en veille dans*, *Mettre en veille prolongée dans* et *Éteindre le PC dans* (15 min à 4 h, ou *Autre durée…*), *Désactiver le mode Caféine*, *Garder l'écran
   allumé*, *Paramètres de Caféine…*.
 - **Durée** : la tasse se vide au fil du temps (pleine, à moitié, vide), puis Caféine se désactive et Windows
   reprend sa mise en veille habituelle. **Extinction programmée** : la tasse est orange ; à l'échéance,
   Windows s'éteint après un dernier délai d'une minute (popup cliquable pour annuler). **Mise en veille
   programmée** : la tasse est violette ; à l'échéance, une popup compte les dernières secondes (clic : annuler)
-  puis le PC se met en veille.
+  puis le PC se met en veille. **Veille prolongée programmée** : la tasse est bleu nuit, même déroulement, puis le
+  PC se met en veille prolongée. Grisé dans le menu si la veille prolongée est désactivée dans Windows
+  (`powercfg /h on` pour l'activer, en administrateur) ; si Windows la refuse quand même, le PC se met en veille.
 - **Survol** de la tasse : temps restant, avec un anneau qui se vide.
 - **Popup d'avertissement** quelques minutes avant la fin (5 par défaut, réglable) : un clic prolonge de
   30 min, ou annule la mise en veille ou l'extinction.
 - **Garder l'écran allumé** (activé par défaut) : sinon, l'écran peut s'éteindre, le PC ne se met pas en veille.
 - **Raccourcis clavier** (désactivés par défaut) pour chaque mode : Ctrl + Alt + Maj + K (indéfiniment),
-  T (durée par défaut, 1 h), V (mise en veille), E (extinction), X (désactiver).
+  T (durée par défaut, 1 h), V (mise en veille), H (veille prolongée), E (extinction), X (désactiver).
 - Caféine ne modifie aucun réglage d'alimentation de Windows : quitter Hublot rend la main à Windows.
 
 ## Transferts de fichiers : ce qu'il faut savoir
@@ -136,6 +138,9 @@ paramètres) et *Fermer*.
   laisser décider*). En pause : ambre aussi ; terminé : vert, quelques secondes.
 - La fenêtre de Windows reste affichée : Hublot la lit (UI Automation) sans la remplacer. En mode *Moins de
   détails*, Hublot l'agrandit une fois pour lire le nom, le temps et les éléments restants (option).
+- **Seulement les gros transferts** (activé par défaut) : la carte n'apparaît que pour une opération d'au moins
+  10 Go (seuil réglable). La taille est celle annoncée par Windows ; tant qu'il la calcule, la carte attend. Le
+  raccourci Ctrl + Alt + T affiche quand même les petites opérations.
 - Aucune lecture sans transfert : Hublot est prévenu par Windows quand la fenêtre de copie s'affiche.
 
 ## Écrans, démarrage, claviers en veille

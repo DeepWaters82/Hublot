@@ -161,6 +161,8 @@ internal static class Snapshot
                 (new(Modules.Caffeine.CaffeineMode.Off, null, 1, true), Modules.Caffeine.CaffeineCardKind.Status),
                 (new(Modules.Caffeine.CaffeineMode.Sleep, TimeSpan.FromMinutes(47), 0.62f, true), Modules.Caffeine.CaffeineCardKind.Status),
                 (new(Modules.Caffeine.CaffeineMode.Sleep, TimeSpan.FromSeconds(4), 0.8f, true), Modules.Caffeine.CaffeineCardKind.GoingToSleep),
+                (new(Modules.Caffeine.CaffeineMode.Hibernate, TimeSpan.FromMinutes(118), 0.98f, true), Modules.Caffeine.CaffeineCardKind.Status),
+                (new(Modules.Caffeine.CaffeineMode.Hibernate, TimeSpan.FromSeconds(3), 0.6f, true), Modules.Caffeine.CaffeineCardKind.GoingToSleep),
             ];
             int m = PopupRenderer.ShadowMargin(scale);
             int w = (int)MathF.Round(360 * scale), h = (int)MathF.Round(96 * scale);
@@ -180,14 +182,14 @@ internal static class Snapshot
             int y0 = states.Length * (h + m) + m, x = m;
             foreach (int size in new[] { 16, 20, 24, 32 })
             {
-                foreach (var (level, fill, steam) in new[] { (-1f, 0xFF60CDFFu, -1f), (1f, 0xFF60CDFFu, -1f), (0.5f, 0xFF60CDFFu, -1f), (0f, 0xFF60CDFFu, -1f), (1f, 0xFFFF9A3Cu, -1f), (1f, 0xFF60CDFFu, 0.45f) })
+                foreach (var (level, fill, steam) in new[] { (-1f, 0xFF60CDFFu, -1f), (1f, 0xFF60CDFFu, -1f), (0.5f, 0xFF60CDFFu, -1f), (0f, 0xFF60CDFFu, -1f), (1f, 0xFFFF9A3Cu, -1f), (1f, 0xFF7FB2FFu, -1f), (1f, 0xFF60CDFFu, 0.45f) })
                 {
                     sheet.FillRoundRect(new RectF(x - 2, y0 - 2, size * 2 + 4, size * 2 + 4), 3, 0xFF202020);
                     // Rendue à sa vraie taille (comme dans la zone de notification), puis agrandie ×2 pixel par pixel.
                     using (var icon = new Canvas(size, size)) unsafe
                     {
                         icon.Clear();
-                        Modules.Caffeine.CaffeineIcon.Draw(icon, new RectF(0, 0, size, size), level, fill, 0xFFFFFFFF, steam);
+                        Modules.Caffeine.CaffeineIcon.Draw(icon, new RectF(0, 0, size, size), level, fill, 0xFFFFFFFF, steam, tray: true);
                         icon.Flush();
                         sheet.Flush();
                         for (int py = 0; py < size * 2 && y0 + py < sheet.Height; py++)
@@ -220,7 +222,7 @@ internal static class Snapshot
                     smoke.FillRoundRect(new RectF(left - 2, top - 2, size * zoom + 4, size * zoom + 4), 3, 0xFF202020);
                     using var icon = new Canvas(size, size);
                     icon.Clear();
-                    Modules.Caffeine.CaffeineIcon.Draw(icon, new RectF(0, 0, size, size), 1, 0xFF60CDFF, 0xFFFFFFFF, f / (float)(frames - 1));
+                    Modules.Caffeine.CaffeineIcon.Draw(icon, new RectF(0, 0, size, size), 1, 0xFF60CDFF, 0xFFFFFFFF, f / (float)(frames - 1), tray: true);
                     icon.Flush();
                     smoke.Flush();
                     unsafe

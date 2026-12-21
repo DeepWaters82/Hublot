@@ -5,7 +5,7 @@ using Hublot.Shell;
 
 namespace Hublot.Modules.Caffeine;
 
-internal enum CaffeineMode { Off, Indefinite, Timed, Shutdown, Sleep }
+internal enum CaffeineMode { Off, Indefinite, Timed, Shutdown, Sleep, Hibernate }
 
 /// <summary>Carte d’état (survol de la tasse), d’avertissement (fin proche) ou d’extinction lancée.</summary>
 internal enum CaffeineCardKind { Status, Warning, ShuttingDown, GoingToSleep }
@@ -70,8 +70,10 @@ internal sealed class CaffeineCard(Func<CaffeineSnapshot> state, CaffeineCardKin
         var (c, t, card) = (ctx.Canvas, ctx.Theme, ctx.Card);
         var s = state();
         bool shutdown = s.Mode == CaffeineMode.Shutdown || kind == CaffeineCardKind.ShuttingDown;
-        bool sleep = s.Mode == CaffeineMode.Sleep || kind == CaffeineCardKind.GoingToSleep;
-        uint accent = shutdown ? CaffeineIcon.ShutdownColor(!t.Dark) : sleep ? CaffeineIcon.SleepColor(!t.Dark) : t.Accent;
+        bool hibernate = s.Mode == CaffeineMode.Hibernate;
+        bool sleep = !hibernate && (s.Mode == CaffeineMode.Sleep || kind == CaffeineCardKind.GoingToSleep);
+        uint accent = shutdown ? CaffeineIcon.ShutdownColor(!t.Dark) : hibernate ? CaffeineIcon.HibernateColor(!t.Dark)
+            : sleep ? CaffeineIcon.SleepColor(!t.Dark) : t.Accent;
         double elapsed = _started && ctx.Clock.Animate ? ctx.Clock.Elapsed(_start, ctx.Now) : double.MaxValue;
 
         // Anneau : piste, puis arc du temps restant (depuis midi, dans le sens des aiguilles).
@@ -109,8 +111,9 @@ internal sealed class CaffeineCard(Func<CaffeineSnapshot> state, CaffeineCardKin
         return kind switch
         {
             CaffeineCardKind.ShuttingDown => (L.T("Caf.ShuttingDown"), L.T("Caf.InOneMinute"), L.T("Caf.ClickCancel")),
-            CaffeineCardKind.GoingToSleep => (L.T("Caf.GoingToSleep"),
+            CaffeineCardKind.GoingToSleep => (L.T(s.Mode == CaffeineMode.Hibernate ? "Caf.GoingToHibernate" : "Caf.GoingToSleep"),
                 L.F("Caf.InSeconds", (int)Math.Ceiling((s.Remaining ?? TimeSpan.Zero).TotalSeconds)), L.T("Caf.ClickCancel")),
+            CaffeineCardKind.Warning when s.Mode == CaffeineMode.Hibernate => (L.T("Caf.WarnHibernate"), remaining, L.T("Caf.ClickCancelHibernate")),
             CaffeineCardKind.Warning when s.Mode == CaffeineMode.Sleep => (L.T("Caf.WarnSleep"), remaining, L.T("Caf.ClickCancelSleep")),
             CaffeineCardKind.Warning when s.Mode == CaffeineMode.Shutdown => (L.T("Caf.WarnShutdown"), remaining, L.T("Caf.ClickCancelShutdown")),
             CaffeineCardKind.Warning => (L.T("Caf.WarnEnd"), remaining, L.T("Caf.ClickExtend")),
@@ -120,6 +123,7 @@ internal sealed class CaffeineCard(Func<CaffeineSnapshot> state, CaffeineCardKin
                 CaffeineMode.Timed => (L.T("Caf.Active"), remaining, L.T("Caf.BeforeSleep")),
                 CaffeineMode.Shutdown => (L.T("Caf.ShutdownPlanned"), remaining, L.T("Caf.BeforeShutdown")),
                 CaffeineMode.Sleep => (L.T("Caf.SleepPlanned"), remaining, L.T("Caf.BeforeSleepPlanned")),
+                CaffeineMode.Hibernate => (L.T("Caf.HibernatePlanned"), remaining, L.T("Caf.BeforeHibernatePlanned")),
                 _ => (L.T("Caf.Name"), L.T("Caf.Off"), L.T("Caf.OffHint")),
             },
         };

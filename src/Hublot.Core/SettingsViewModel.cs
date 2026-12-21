@@ -88,6 +88,20 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     public bool ModuleTransfers { get => _s.ModuleTransfers; set => Set(() => _s.ModuleTransfers = value, preview: false); }
     public bool TransferControls { get => _s.TransferControls; set => Set(() => _s.TransferControls = value, preview: false); }
     public bool TransferExpandDetails { get => _s.TransferExpandDetails; set => Set(() => _s.TransferExpandDetails = value, preview: false); }
+    public bool TransferMinSizeEnabled { get => _s.TransferMinSizeEnabled; set => Set(() => _s.TransferMinSizeEnabled = value, preview: false); }
+
+    /// <summary>Seuil en Go saisi librement (1 à 10 000) ; une saisie invalide revient à la valeur enregistrée.</summary>
+    public string TransferMinSizeText
+    {
+        get => _s.TransferMinSizeGb.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        set
+        {
+            if (int.TryParse(value?.Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int gb) && gb is >= 1 and <= 10000)
+                Set(() => _s.TransferMinSizeGb = gb, preview: false);
+            else
+                OnPropertyChanged();
+        }
+    }
 
     private static readonly int[] CaffeineWarningChoices = [1, 2, 5, 10, 15];
     private static readonly int[] CaffeineDurationChoices = [15, 30, 60, 120, 240, 480];
@@ -109,6 +123,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     public bool CaffeineHotkeyShutdownEnabled { get => _s.CaffeineHotkeyShutdownEnabled; set => Set(() => _s.CaffeineHotkeyShutdownEnabled = value, preview: false); }
     public bool CaffeineHotkeyOffEnabled { get => _s.CaffeineHotkeyOffEnabled; set => Set(() => _s.CaffeineHotkeyOffEnabled = value, preview: false); }
     public bool CaffeineHotkeySleepEnabled { get => _s.CaffeineHotkeySleepEnabled; set => Set(() => _s.CaffeineHotkeySleepEnabled = value, preview: false); }
+    public bool CaffeineHotkeyHibernateEnabled { get => _s.CaffeineHotkeyHibernateEnabled; set => Set(() => _s.CaffeineHotkeyHibernateEnabled = value, preview: false); }
 
     private static string Describe(int packed) => Hotkeys.Describe(packed >> 16, packed & 0xFFFF);
     public string CaffeineHotkeyIndefiniteText => Describe(_s.CaffeineHotkeyIndefinite);
@@ -116,8 +131,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     public string CaffeineHotkeyShutdownText => Describe(_s.CaffeineHotkeyShutdown);
     public string CaffeineHotkeyOffText => Describe(_s.CaffeineHotkeyOff);
     public string CaffeineHotkeySleepText => Describe(_s.CaffeineHotkeySleep);
+    public string CaffeineHotkeyHibernateText => Describe(_s.CaffeineHotkeyHibernate);
 
-    /// <summary>Raccourci de Caféine saisi (<paramref name="which"/> = Indefinite, Timed, Shutdown, Off, Sleep).</summary>
+    /// <summary>Raccourci de Caféine saisi (<paramref name="which"/> = Indefinite, Timed, Shutdown, Off, Sleep, Hibernate).</summary>
     public void SetCaffeineHotkey(string which, int modifiers, int key)
     {
         int packed = modifiers << 16 | key;
@@ -130,6 +146,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
                 case "Shutdown": _s.CaffeineHotkeyShutdown = packed; break;
                 case "Off": _s.CaffeineHotkeyOff = packed; break;
                 case "Sleep": _s.CaffeineHotkeySleep = packed; break;
+                case "Hibernate": _s.CaffeineHotkeyHibernate = packed; break;
             }
         }, preview: false);
         OnPropertyChanged($"CaffeineHotkey{which}Text");

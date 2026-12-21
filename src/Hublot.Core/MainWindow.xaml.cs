@@ -336,6 +336,15 @@ public partial class MainWindow : Window
         else _vm.SetHotkey(modifiers, KeyInterop.VirtualKeyFromKey(key));
     }
 
+    /// <summary>Champ numérique (seuil des transferts) : Entrée valide la saisie sans quitter le champ.</summary>
+    private void OnNumberBoxKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || sender is not TextBox box) return;
+        box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+        box.SelectAll();
+        e.Handled = true;
+    }
+
     private void OnPreview(object sender, RoutedEventArgs e) => _vm.Preview(0);
 
     private void OnPreviewList(object sender, RoutedEventArgs e) => _vm.Preview(1);
